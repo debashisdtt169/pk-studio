@@ -115,6 +115,7 @@
     <label class="f grow">Profile <select id="fitProfile"></select></label>
     <label class="f">Model <select id="fitModel"><option value="1cpt">1-compartment</option><option value="2cpt">2-compartment</option></select></label>
     <label class="f">Weighting <select id="fitW"><option value="1">Uniform (1)</option><option value="1/Y">1/Y</option><option value="1/Y2" selected>1/Y²</option></select></label>
+    <label class="chk lagchk"><input type="checkbox" id="fitLag"> Fit lag time (tlag)</label>
     <button id="fitCompare" class="ghost">Compare 1 vs 2 compartment</button>
   </div>
   <div class="split">
@@ -157,7 +158,7 @@
       <tbody>
         <tr><td>IV bolus</td><td>whole dose at t = 0</td><td>C = (D/V)·e<sup>−kt</sup></td></tr>
         <tr><td>IV infusion</td><td>zero-order, R₀ = D/T for T h</td><td>during: C = R₀/(kV)·(1 − e<sup>−kt</sup>); after: C<sub>T</sub>·e<sup>−k(t−T)</sup></td></tr>
-        <tr><td>Oral, IM, SC</td><td>first-order, F·D·ka·e<sup>−ka(t−tlag)</sup></td><td>C = F·D·ka / [V(ka − k)] · (e<sup>−kt′</sup> − e<sup>−ka·t′</sup>), t′ = t − tlag</td></tr>
+        <tr><td>Oral, sublingual, rectal, IM, SC</td><td>first-order, F·D·ka·e<sup>−ka(t−tlag)</sup></td><td>C = F·D·ka / [V(ka − k)] · (e<sup>−kt′</sup> − e<sup>−ka·t′</sup>), t′ = t − tlag</td></tr>
         <tr><td>Transdermal, controlled release</td><td>zero-order, F·D/T for the wear time</td><td>as infusion, multiplied by F</td></tr>
       </tbody></table></div>
     <h2>Two-compartment model</h2>
@@ -189,7 +190,7 @@ Minimised by Nelder–Mead on log-parameters (keeps them positive).
 SE = √diag[(JᵀWJ)⁻¹ · WSSR/(n − p)],   95% CI = estimate ± t(0.975, n − p)·SE
 AIC = n·ln(WSSR) + 2p           BIC = n·ln(WSSR) + p·ln(n)</div>
     <h2>Data format</h2>
-    <p>CSV or Excel with columns <b>Subject, Route, Dose, Time, Conc</b> and optional <b>Tinf</b> (infusion or patch duration). Route names: IV_BOLUS, IV_INFUSION, ORAL, IM, SC, TRANSDERMAL (IV, PO, TD also accepted). Write <b>BLQ</b> for values below the limit of quantification: before Cmax they are set to 0, after Cmax they are dropped.</p>
+    <p>CSV or Excel with columns <b>Subject, Route, Dose, Time, Conc</b> and optional <b>Tinf</b> (infusion or patch duration). Route names: IV_BOLUS, IV_INFUSION, ORAL, SUBLINGUAL, RECTAL, IM, SC, TRANSDERMAL (IV, PO, SL, PR, TD also accepted). Write <b>BLQ</b> for values below the limit of quantification: before Cmax they are set to 0, after Cmax they are dropped.</p>
   </article>
 </section>
 </main>

@@ -249,10 +249,12 @@
   }
 
   // route: same object as simulate (F is held at 1 for extravascular → V means V/F).
-  function fit(model, route, t, c, dose, weighting) {
-    const names = paramNames(model, route.type);
+  // opts.tlag: also estimate an absorption lag time (first-order routes only).
+  function fit(model, route, t, c, dose, weighting, opts = {}) {
+    const lag = route.type === 'first' && !!opts.tlag;
+    const names = [...paramNames(model, route.type), ...(lag ? ['tlag'] : [])];
     const r = route.type === 'first' ? { ...route, F: 1 } : route;
-    const R = (p) => (route.type === 'first' ? { ...r, ka: p.ka } : r); // fitted ka lives in p
+    const R = (p) => (route.type === 'first' ? { ...r, ka: p.ka, tlag: lag ? p.tlag : r.tlag || 0 } : r); // fitted ka, tlag live in p
     const pts = t.map((ti, i) => ({ t: ti, c: c[i] })).filter((d) => d.c > 0 || weighting === '1');
     const w = (y) => (weighting === '1/Y' ? 1 / y : weighting === '1/Y2' ? 1 / (y * y) : 1);
     const toP = (x) => Object.fromEntries(names.map((nm, i) => [nm, Math.exp(x[i])]));
@@ -270,9 +272,10 @@
     const lz = pre.lambdaZ || 0.1, V0 = pre.AUCinf ? dose / (pre.AUCinf * lz) : 10;
     const starts = [];
     const kas = route.type === 'first' ? [lz * 3, lz * 10, lz * 30] : [null];
+    const firstPos = t[c.findIndex((v) => v > 0)] || 1, tl = lag ? firstPos * 0.5 : null;
     for (const ka of kas) {
-      if (model === '1cpt') starts.push([V0, lz, ka]);
-      else for (const f of [2, 5]) starts.push([V0 / f, lz * f, lz * f / 2, lz * 1.5, ka]);
+      if (model === '1cpt') starts.push([V0, lz, ka, tl]);
+      else for (const f of [2, 5]) starts.push([V0 / f, lz * f, lz * f / 2, lz * 1.5, ka, tl]);
     }
     let best = null;
     for (const s0 of starts) {
@@ -307,6 +310,13 @@
     };
   }
 
+  function tmaxFirst(model, p, route) {
+    const tEnd = (route.tlag || 0) + 10 * Math.LN2 / Math.min(p.ka, ...terms(model, p).map((x) => x.l));
+    let best = { t: 0, c: 0 };
+    for (let i = 0; i <= 4000; i++) { const t = (tEnd * i) / 4000, c = conc(model, p, route, 1, t); if (c > best.c) best = { t, c }; }
+    return best;
+  }
+
   // Derived (secondary) parameters
   function secondary(model, p, route, dose) {
     const out = {};
@@ -320,6 +330,7 @@
       out['CL (L/h)'] = p.V1 * p.k10; out['Vss (L)'] = p.V1 * (1 + p.k12 / p.k21);
     }
     if (route.type === 'first') out['t½ abs (h)'] = Math.LN2 / p.ka;
+    if (route.type === 'first') { const tm = tmaxFirst(model, p, route); out['Tmax (h)'] = tm.t; out['Cmax (mg/L)'] = tm.c * dose; }
     out['AUC0-∞ (mg·h/L)'] = aucInf(model, p, route, dose);
     return out;
   }

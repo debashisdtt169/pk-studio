@@ -117,3 +117,14 @@ test('Fit SE is finite and 2-cpt wins AIC on biexponential noisy data', () => {
 test('t-quantile is accurate', () => {
   near(PK.t975(10), 2.228, 0.002, 't(10)'); near(PK.t975(5), 2.571, 0.005, 't(5)');
 });
+
+test('Fit with tlag recovers a lagged oral profile; without tlag it is biased', () => {
+  const p = { V: 20, k: 0.15 }, r = { type: 'first', ka: 1.2, tlag: 0.5 };
+  const tt = [0.25, 0.75, 1, 1.5, 2, 3, 4, 6, 8, 12, 16, 24];
+  const c = PK.simulate('1cpt', p, r, 250, tt);
+  const f = PK.fit('1cpt', { type: 'first' }, tt, c, 250, '1/Y2', { tlag: true });
+  near(f.params.V, 20, 0.01, 'V/F'); near(f.params.k, 0.15, 0.01, 'k');
+  near(f.params.ka, 1.2, 0.01, 'ka'); near(f.params.tlag, 0.5, 0.01, 'tlag');
+  const g = PK.fit('1cpt', { type: 'first' }, tt, c, 250, '1/Y2');
+  assert.ok(f.AIC < g.AIC, 'tlag model wins AIC');
+});

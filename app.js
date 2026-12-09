@@ -14,29 +14,60 @@ const ROUTES = {
   IV_BOLUS: { label: 'IV bolus', color: '#e03131', nca: 'iv_bolus', type: 'bolus' },
   IV_INFUSION: { label: 'IV infusion', color: '#f08c00', nca: 'iv_infusion', type: 'zero' },
   ORAL: { label: 'Oral', color: '#3b5bdb', nca: 'ev', type: 'first' },
+  SUBLINGUAL: { label: 'Sublingual / buccal', color: '#f06595', nca: 'ev', type: 'first' },
+  RECTAL: { label: 'Rectal', color: '#9c6b30', nca: 'ev', type: 'first' },
   IM: { label: 'Intramuscular', color: '#2f9e44', nca: 'ev', type: 'first' },
   SC: { label: 'Subcutaneous', color: '#ae3ec9', nca: 'ev', type: 'first' },
   TRANSDERMAL: { label: 'Transdermal', color: '#1098ad', nca: 'ev', type: 'zero' },
 };
 const ALIAS = { IV: 'IV_BOLUS', BOLUS: 'IV_BOLUS', IVB: 'IV_BOLUS', INFUSION: 'IV_INFUSION', IVINF: 'IV_INFUSION', IV_INF: 'IV_INFUSION',
-  PO: 'ORAL', ORALLY: 'ORAL', INTRAMUSCULAR: 'IM', SUBCUTANEOUS: 'SC', SUBCUT: 'SC', TD: 'TRANSDERMAL', PATCH: 'TRANSDERMAL' };
+  PO: 'ORAL', ORALLY: 'ORAL', INTRAMUSCULAR: 'IM', SUBCUTANEOUS: 'SC', SUBCUT: 'SC', TD: 'TRANSDERMAL', PATCH: 'TRANSDERMAL',
+  SL: 'SUBLINGUAL', BUCCAL: 'SUBLINGUAL', PR: 'RECTAL', SUPPOSITORY: 'RECTAL' };
 const normRoute = (s) => { const k = String(s || '').trim().toUpperCase().replace(/[\s-]+/g, '_'); return ROUTES[k] ? k : ALIAS[k] || ALIAS[k.replace(/_/g, '')] || null; };
-const DEF = { IV_BOLUS: {}, IV_INFUSION: { T: 1 }, ORAL: { F: 0.8, ka: 1.2, tlag: 0 }, IM: { F: 1, ka: 3, tlag: 0 }, SC: { F: 0.9, ka: 1.5, tlag: 0 }, TRANSDERMAL: { F: 0.9, T: 24 } };
+const DEF = { IV_BOLUS: {}, IV_INFUSION: { T: 1 }, ORAL: { F: 0.8, ka: 1.2, tlag: 0 }, SUBLINGUAL: { F: 0.7, ka: 6, tlag: 0 }, RECTAL: { F: 0.6, ka: 1, tlag: 0.2 },
+  IM: { F: 1, ka: 3, tlag: 0 }, SC: { F: 0.9, ka: 1.5, tlag: 0 }, TRANSDERMAL: { F: 0.9, T: 24 } };
 
-// ---------- drug presets (approximate textbook values, 70 kg adult) ----------
+// ---------- drug presets: approximate textbook values for a 70 kg adult (teaching only, not for dosing) ----------
+// note = key PK facts + what students should notice. Index 0 opens first.
 const PRESETS = [
-  { name: 'Theophylline', note: 'V ≈ 0.5 L/kg, t½ ≈ 8 h, oral F ≈ 0.96. Window 10–20 mg/L.', V: 35, half: 8, mec: 10, mtc: 20, tau: 12,
+  { group: 'Respiratory', name: 'Theophylline', note: 'V ≈ 0.5 L/kg, t½ ≈ 8 h, oral F ≈ 0.96, window 10–20 mg/L. Notice: a narrow window, so the IV route needs a slow infusion.', V: 35, half: 8, mec: 10, mtc: 20, tau: 12,
     routes: { IV_BOLUS: { dose: 400 }, IV_INFUSION: { dose: 400, T: 0.5 }, ORAL: { dose: 400, F: 0.96, ka: 1.5, tlag: 0 } } },
-  { name: 'Gentamicin', note: 'V ≈ 0.25 L/kg, t½ ≈ 2.5 h. Not absorbed orally (F ≈ 0.01). Peak 5–10, trough < 2 mg/L.', V: 17.5, half: 2.5, mec: 2, mtc: 12, tau: 8,
+  { group: 'Antimicrobials', name: 'Gentamicin', note: 'V ≈ 0.25 L/kg, t½ ≈ 2.5 h. Not absorbed orally (F ≈ 0.01). Peak 5–10, trough < 2 mg/L. Notice: IM ≈ IV in AUC; oral gives almost nothing.', V: 17.5, half: 2.5, mec: 2, mtc: 12, tau: 8,
     routes: { IV_INFUSION: { dose: 120, T: 0.5 }, IM: { dose: 120, F: 1, ka: 3, tlag: 0 }, ORAL: { dose: 120, F: 0.01, ka: 1, tlag: 0 } } },
-  { name: 'Morphine', note: 'V ≈ 3.5 L/kg, t½ ≈ 2.5 h, high first-pass: oral F ≈ 0.3. Analgesia above ≈ 0.015 mg/L (15 ng/mL).', V: 245, half: 2.5, mec: 0.015, mtc: null, tau: 4,
+  { group: 'Antimicrobials', name: 'Amoxicillin', note: 'V ≈ 0.3 L/kg, t½ ≈ 1.2 h, oral F ≈ 0.9. MEC line = typical MIC 1 mg/L. Notice: β-lactams kill by time above MIC; compare τ = 8 h vs 12 h.', V: 21, half: 1.2, mec: 1, mtc: null, tau: 8,
+    routes: { IV_BOLUS: { dose: 500 }, ORAL: { dose: 500, F: 0.9, ka: 1.5, tlag: 0.3 } } },
+  { group: 'Antimicrobials', name: 'Ceftriaxone', note: 'V ≈ 0.15 L/kg, t½ ≈ 8 h, IM F ≈ 1. MEC = MIC 1 mg/L. Notice: the long t½ allows once-daily dosing; IM lowers the peak but keeps the AUC.', V: 10.5, half: 8, mec: 1, mtc: null, tau: 24,
+    routes: { IV_INFUSION: { dose: 1000, T: 0.5 }, IM: { dose: 1000, F: 1, ka: 1.2, tlag: 0 } } },
+  { group: 'Antimicrobials', name: 'Vancomycin', note: 'V ≈ 0.7 L/kg, t½ ≈ 6 h. Oral F ≈ 0 (used orally only for gut infection). Trough 10–20, peak < 40 mg/L. Notice: try multiple dosing every 12 h.', V: 49, half: 6, mec: 10, mtc: 40, tau: 12,
+    routes: { IV_INFUSION: { dose: 1000, T: 1 }, ORAL: { dose: 125, F: 0.01, ka: 1, tlag: 0 } } },
+  { group: 'Cardiovascular', name: 'Digoxin', note: 'V ≈ 7 L/kg, t½ ≈ 40 h, oral F ≈ 0.7, window 0.8–2 ng/mL (0.0008–0.002 mg/L). Notice: switch on multiple dosing; steady state takes ~8 days, hence a loading dose.', V: 490, half: 40, mec: 0.0008, mtc: 0.002, tau: 24,
+    routes: { IV_BOLUS: { dose: 0.25 }, ORAL: { dose: 0.25, F: 0.7, ka: 1, tlag: 0.25 } } },
+  { group: 'Cardiovascular', name: 'Lidocaine', note: 'Two-compartment: V1 ≈ 30 L, Vss ≈ 77 L, t½α ≈ 8 min, t½β ≈ 1.8 h, oral F ≈ 0.35 (first-pass), window 1.5–5 mg/L. Notice: the bolus falls out of the window within minutes as drug distributes; an infusion holds the level.', V: 77, half: 1.8, mec: 1.5, mtc: 5, tau: 4,
+    model: '2cpt', p2: { V1: 30, k10: 1.17, k12: 2.68, k21: 1.71 },
+    routes: { IV_BOLUS: { dose: 100 }, IV_INFUSION: { dose: 240, T: 2 }, ORAL: { dose: 100, F: 0.35, ka: 2, tlag: 0 } } },
+  { group: 'Cardiovascular', name: 'Propranolol', note: 'V ≈ 4 L/kg, t½ ≈ 4 h, oral F ≈ 0.26 (high first-pass). Notice: per mg, oral gives only about a quarter of the IV exposure, so oral doses are much larger.', V: 280, half: 4, mec: 0.02, mtc: null, tau: 8,
+    routes: { IV_BOLUS: { dose: 1 }, ORAL: { dose: 40, F: 0.26, ka: 1, tlag: 0.3 } } },
+  { group: 'Cardiovascular', name: 'Nitroglycerin', note: 'V ≈ 3 L/kg, t½ ≈ 3 min, oral F < 0.01, sublingual F ≈ 0.4. Patch 0.4 mg/h for 12 h. Notice: sublingual acts in minutes; the patch gives a steady level for hours.', V: 210, half: 0.05, mec: null, mtc: null, tau: 24,
+    routes: { SUBLINGUAL: { dose: 0.4, F: 0.4, ka: 15, tlag: 0 }, IV_INFUSION: { dose: 3, T: 1 }, TRANSDERMAL: { dose: 4.8, F: 0.75, T: 12 } } },
+  { group: 'Analgesics', name: 'Paracetamol', note: 'V ≈ 0.9 L/kg, t½ ≈ 2.5 h, oral F ≈ 0.85, analgesic ≈ 10–20 mg/L. Notice: IV gives a faster, higher peak; similar AUC.', V: 63, half: 2.5, mec: 10, mtc: null, tau: 6,
+    routes: { IV_INFUSION: { dose: 1000, T: 0.25 }, ORAL: { dose: 1000, F: 0.85, ka: 2.5, tlag: 0.2 }, RECTAL: { dose: 1000, F: 0.6, ka: 0.8, tlag: 0.3 } } },
+  { group: 'Analgesics', name: 'Ibuprofen', note: 'V ≈ 0.15 L/kg, t½ ≈ 2 h, oral F ≈ 0.9. Analgesic above ≈ 10 mg/L. Notice: small V gives high mg/L levels from a 400 mg dose.', V: 10.5, half: 2, mec: 10, mtc: null, tau: 8,
+    routes: { IV_INFUSION: { dose: 400, T: 0.5 }, ORAL: { dose: 400, F: 0.9, ka: 2, tlag: 0 } } },
+  { group: 'Analgesics', name: 'Diclofenac', note: 'V ≈ 0.17 L/kg, t½ ≈ 1.5 h, oral F ≈ 0.55 (first-pass), IM F ≈ 1. Notice: the enteric-coated tablet gives a lag time; IM peaks fastest.', V: 12, half: 1.5, mec: null, mtc: null, tau: 8,
+    routes: { ORAL: { dose: 50, F: 0.55, ka: 1.5, tlag: 1 }, IM: { dose: 75, F: 1, ka: 3, tlag: 0 }, RECTAL: { dose: 50, F: 0.6, ka: 1.2, tlag: 0.2 } } },
+  { group: 'Analgesics', name: 'Morphine', note: 'V ≈ 3.5 L/kg, t½ ≈ 2.5 h, oral F ≈ 0.3 (first-pass). Analgesia above ≈ 15 ng/mL (0.015 mg/L). Notice: 30 mg oral ≈ 10 mg IM in AUC.', V: 245, half: 2.5, mec: 0.015, mtc: null, tau: 4,
     routes: { IV_BOLUS: { dose: 10 }, IM: { dose: 10, F: 1, ka: 4, tlag: 0 }, SC: { dose: 10, F: 0.9, ka: 2, tlag: 0 }, ORAL: { dose: 30, F: 0.3, ka: 1.5, tlag: 0.25 } } },
-  { name: 'Paracetamol', note: 'V ≈ 0.9 L/kg, t½ ≈ 2.5 h, oral F ≈ 0.85. Analgesic range ≈ 10–20 mg/L.', V: 63, half: 2.5, mec: 10, mtc: null, tau: 6,
-    routes: { IV_INFUSION: { dose: 1000, T: 0.25 }, ORAL: { dose: 1000, F: 0.85, ka: 2.5, tlag: 0.2 } } },
-  { name: 'Fentanyl', note: 'V ≈ 4 L/kg, t½ ≈ 7 h. 50 µg/h patch = 3.6 mg over 72 h, F ≈ 0.92. Effect above ≈ 1 ng/mL.', V: 280, half: 7, mec: 0.001, mtc: 0.003, tau: 72,
+  { group: 'Analgesics', name: 'Fentanyl', note: 'V ≈ 4 L/kg, t½ ≈ 7 h. 50 µg/h patch = 3.6 mg over 72 h, F ≈ 0.92. Effect above ≈ 1 ng/mL. Notice: the patch takes about 9–12 h to reach effect and lingers after removal.', V: 280, half: 7, mec: 0.001, mtc: 0.003, tau: 72,
     routes: { IV_BOLUS: { dose: 0.1 }, TRANSDERMAL: { dose: 3.6, F: 0.92, T: 72 } } },
-  { name: 'Custom drug', note: 'Set any values. Units: mg, L, h, mg/L.', V: 20, half: 5, mec: null, mtc: null, tau: 8,
-    routes: { IV_BOLUS: { dose: 100 }, IV_INFUSION: { dose: 100, T: 1 }, ORAL: { dose: 100, F: 0.7, ka: 1, tlag: 0 }, IM: { dose: 100, F: 1, ka: 3, tlag: 0 }, SC: { dose: 100, F: 0.9, ka: 1.5, tlag: 0 }, TRANSDERMAL: { dose: 100, F: 0.9, T: 24 } } },
+  { group: 'CNS and antiemetic', name: 'Midazolam', note: 'V ≈ 1 L/kg, t½ ≈ 2.5 h, IM F ≈ 0.9, oral F ≈ 0.4, buccal F ≈ 0.75. Sedation above ≈ 0.04 mg/L. Notice: buccal is nearly as fast as IM, without a needle.', V: 70, half: 2.5, mec: 0.04, mtc: null, tau: 6,
+    routes: { IV_BOLUS: { dose: 5 }, IM: { dose: 5, F: 0.9, ka: 3, tlag: 0 }, SUBLINGUAL: { dose: 10, F: 0.75, ka: 4, tlag: 0 }, ORAL: { dose: 15, F: 0.4, ka: 3, tlag: 0.2 } } },
+  { group: 'CNS and antiemetic', name: 'Ondansetron', note: 'V ≈ 2.3 L/kg, t½ ≈ 4 h, oral F ≈ 0.6, IM F ≈ 1. Notice: oral and IM give similar AUCs per mg, but IM peaks faster.', V: 160, half: 4, mec: null, mtc: null, tau: 8,
+    routes: { IV_BOLUS: { dose: 8 }, ORAL: { dose: 8, F: 0.6, ka: 1.5, tlag: 0 }, IM: { dose: 4, F: 1, ka: 4, tlag: 0 } } },
+  { group: 'Teaching cases', name: 'Flip-flop kinetics', note: 'Elimination t½ = 2 h, but the slow-release oral form has ka = 0.1 h⁻¹ (absorption t½ ≈ 7 h). Notice on semi-log: the oral terminal slope shows absorption, not elimination.', V: 20, half: 2, mec: null, mtc: null, tau: 12,
+    routes: { IV_BOLUS: { dose: 100 }, ORAL: { dose: 100, F: 0.9, ka: 0.1, tlag: 0 } } },
+  { group: 'Teaching cases', name: 'Custom drug (all routes)', note: 'Set any values. Units: mg, L, h, mg/L.', V: 20, half: 5, mec: null, mtc: null, tau: 8,
+    routes: { IV_BOLUS: { dose: 100 }, IV_INFUSION: { dose: 100, T: 1 }, ORAL: { dose: 100, F: 0.7, ka: 1, tlag: 0 }, SUBLINGUAL: { dose: 100, F: 0.7, ka: 6, tlag: 0 }, RECTAL: { dose: 100, F: 0.6, ka: 1, tlag: 0.2 },
+      IM: { dose: 100, F: 1, ka: 3, tlag: 0 }, SC: { dose: 100, F: 0.9, ka: 1.5, tlag: 0 }, TRANSDERMAL: { dose: 100, F: 0.9, T: 24 } } },
 ];
 
 // ---------- Plotly theme (reads the page's resolved colours) ----------
@@ -75,7 +106,9 @@ function loadPreset(i) {
   const P = PRESETS[i];
   lab.p1 = { V: P.V, half: P.half };
   const k = Math.LN2 / P.half, V1 = P.V * 0.4, k21 = Math.max(4 * k, 0.3);
-  lab.p2 = { V1, k10: (k * P.V) / V1, k12: k21 * (P.V / V1 - 1), k21 };
+  lab.p2 = P.p2 ? { ...P.p2 } : { V1, k10: (k * P.V) / V1, k12: k21 * (P.V / V1 - 1), k21 };
+  lab.model = P.model || '1cpt';
+  document.querySelectorAll('#modelSeg button').forEach((b) => b.classList.toggle('on', b.dataset.v === lab.model));
   lab.routes = {};
   for (const r in ROUTES) lab.routes[r] = Object.assign({ on: !!P.routes[r], dose: Object.values(P.routes)[0].dose }, DEF[r], P.routes[r] || {});
   $('mec').value = P.mec ?? ''; $('mtc').value = P.mtc ?? ''; $('tau').value = P.tau;
@@ -186,7 +219,7 @@ function renderLab() {
   $('labInsight').innerHTML = msg;
 }
 
-$('preset').innerHTML = PRESETS.map((P, i) => `<option value="${i}">${esc(P.name)}</option>`).join('');
+$('preset').innerHTML = [...new Set(PRESETS.map((P) => P.group))].map((g) => `<optgroup label="${esc(g)}">${PRESETS.map((P, i) => (P.group === g ? `<option value="${i}">${esc(P.name)}</option>` : '')).join('')}</optgroup>`).join('');
 $('preset').addEventListener('change', (e) => loadPreset(+e.target.value));
 $('labReset').addEventListener('click', () => loadPreset(+$('preset').value));
 seg('modelSeg', (v) => { lab.model = v; buildSliders(); renderLab(); });
@@ -214,7 +247,7 @@ function parseCSV(text) {
     return { subject: ci.s >= 0 ? f[ci.s] : 'S1', route, dose: ci.d >= 0 ? parseFloat(f[ci.d]) * uD : NaN, time: parseFloat(f[ci.t]) * uT,
       conc: /blq|bql|<|nd|lloq/i.test(raw) || raw === '' ? null : parseFloat(raw) * uC, tinf: ci.i >= 0 && f[ci.i] ? parseFloat(f[ci.i]) * uT : null };
   }).filter((r) => r.route && Number.isFinite(r.time) && (r.conc === null || Number.isFinite(r.conc)));
-  return { rows, warn: bad.size ? `Unknown route(s) skipped: ${[...bad].join(', ')}. Use IV_BOLUS, IV_INFUSION, ORAL, IM, SC, TRANSDERMAL.` : ci.r < 0 ? 'No Route column: treated as oral.' : '' };
+  return { rows, warn: bad.size ? `Unknown route(s) skipped: ${[...bad].join(', ')}. Use IV_BOLUS, IV_INFUSION, ORAL, SUBLINGUAL, RECTAL, IM, SC, TRANSDERMAL.` : ci.r < 0 ? 'No Route column: treated as oral.' : '' };
 }
 
 function analyse() {
@@ -335,9 +368,9 @@ $('dlTemplate').addEventListener('click', () => download('pk-template.csv', 'Sub
 // 3. MODEL FITTING
 // =====================================================================
 let fitDirty = true, lastFit = null;
-const PNAME = { V: 'V (L)', k: 'k (h⁻¹)', ka: 'ka (h⁻¹)', V1: 'V1 (L)', k10: 'k10 (h⁻¹)', k12: 'k12 (h⁻¹)', k21: 'k21 (h⁻¹)' };
+const PNAME = { V: 'V (L)', k: 'k (h⁻¹)', ka: 'ka (h⁻¹)', tlag: 'tlag (h)', V1: 'V1 (L)', k10: 'k10 (h⁻¹)', k12: 'k12 (h⁻¹)', k21: 'k21 (h⁻¹)' };
 function fitRoute(P) { const R = ROUTES[P.route]; return R.type === 'zero' ? { type: 'zero', T: P.tinf || (P.route === 'TRANSDERMAL' ? 24 : 1) } : { type: R.type }; }
-function doFit(P, model) { return PK.fit(model, fitRoute(P), P.t, P.c, P.dose || 1, $('fitW').value); }
+function doFit(P, model) { return PK.fit(model, fitRoute(P), P.t, P.c, P.dose || 1, $('fitW').value, { tlag: $('fitLag').checked }); }
 
 function runFit() {
   const P = ds.profiles[+$('fitProfile').value]; if (!P) return;
@@ -346,7 +379,7 @@ function runFit() {
   setTimeout(() => {
     const f = doFit(P, model), R = ROUTES[P.route], ev = R.type !== 'bolus' && P.route !== 'IV_INFUSION';
     lastFit = { P, f, model }; fitDirty = false;
-    const tEnd = Math.max(...P.t), xs = PK.grid(0, tEnd, 400), fr = fitRoute(P), rr = fr.type === 'first' ? { ...fr, ka: f.params.ka, F: 1 } : fr;
+    const tEnd = Math.max(...P.t), xs = PK.grid(0, tEnd, 400), fr = fitRoute(P), rr = fr.type === 'first' ? { ...fr, ka: f.params.ka, tlag: f.params.tlag || 0, F: 1 } : fr;
     const ys = PK.simulate(model, f.params, rr, P.dose || 1, xs);
     draw($('fitPlot'), [{ x: f.obs.map((d) => d.t), y: f.obs.map((d) => d.c), mode: 'markers', name: 'Observed', marker: { color: R.color, size: 8 } },
       { x: xs, y: ys, mode: 'lines', name: `${model === '1cpt' ? '1' : '2'}-compartment fit`, line: { color: colorOf('--ink'), width: 2 } }], layout({ log: true }));
@@ -367,10 +400,10 @@ function runFit() {
     const half = f.secondary['t½ (h)'] ?? f.secondary['t½β (h)'];
     $('fitInsight').innerHTML = `${model === '1cpt' ? '1' : '2'}-compartment, ${esc($('fitW').selectedOptions[0].text)} weighting: t½${model === '2cpt' ? 'β' : ''} = <mark>${fx(half)} h</mark>, R² = ${fx(f.R2)}. `
       + (trend ? `Residuals form only ${runs} runs of the same sign: a systematic misfit. ${model === '1cpt' ? 'Try the 2-compartment model.' : ''}` : 'Residuals scatter randomly around zero.')
-      + (P.route === 'ORAL' ? ' Note: oral data with a lag time is fitted without tlag.' : '');
+      + (ROUTES[P.route].type === 'first' && !$('fitLag').checked ? ' If absorption starts late, tick “Fit lag time” and keep it only if AIC falls.' : '');
   }, 20);
 }
-['fitProfile', 'fitModel', 'fitW'].forEach((id) => $(id).addEventListener('change', runFit));
+['fitProfile', 'fitModel', 'fitW', 'fitLag'].forEach((id) => $(id).addEventListener('change', runFit));
 $('fitCompare').addEventListener('click', () => {
   const P = ds.profiles[+$('fitProfile').value]; if (!P) return;
   $('compareOut').innerHTML = '<p class="note">Fitting both models…</p>';

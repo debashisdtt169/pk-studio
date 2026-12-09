@@ -8,9 +8,9 @@ A free, open-source teaching app that runs in any browser. No installation, no l
 
 | Tab | What it does |
 |---|---|
-| **Routes lab** | Simulate one drug given IV bolus, IV infusion, oral, IM, SC and transdermal on the same plot. Move V, t½ (or 2-compartment rate constants), dose, F, ka, tlag and infusion time; see Cmax, Tmax, AUC, onset and time inside the therapeutic window update live. Multiple dosing with steady-state Cmax/Cmin/Cavg, accumulation ratio and fluctuation. Presets: theophylline, gentamicin, morphine, paracetamol, fentanyl, custom. |
+| **Routes lab** | Simulate one drug given IV bolus, IV infusion, oral, sublingual/buccal, rectal, IM, SC and transdermal on the same plot. Move V, t½ (or 2-compartment rate constants), dose, F, ka, tlag and infusion time; see Cmax, Tmax, AUC, onset and time inside the therapeutic window update live. Multiple dosing with steady-state Cmax/Cmin/Cavg, accumulation ratio and fluctuation. 18 drug presets in 6 groups: theophylline; gentamicin, amoxicillin, ceftriaxone, vancomycin; digoxin, lidocaine, propranolol, nitroglycerin; paracetamol, ibuprofen, diclofenac, morphine, fentanyl; midazolam, ondansetron; a flip-flop kinetics teaching case and a custom drug. Each preset says what students should notice. |
 | **Analyse data** | Load a CSV/Excel file (or the built-in datasets). Non-compartmental analysis of every profile: Cmax, Tmax, C0, AUC0-t, AUC0-∞, %extrapolated, λz, t½, MRT, CL(/F), Vz(/F), Vss. Linear and semi-log plots with the terminal-phase points marked, mean ± SD curves, summary by route and absolute bioavailability. Unit conversion (h/min, mg/L, µg/mL, ng/mL) and BLQ handling. |
-| **Model fitting** | Fit 1- or 2-compartment models with 1, 1/Y or 1/Y² weighting. Estimates with SE, CV% and 95% CI, secondary parameters (α, β, A, B, CL, Vss), R², AIC, BIC, observed-vs-predicted and residual plots, and a one-click 1 vs 2 compartment comparison. |
+| **Model fitting** | Fit 1- or 2-compartment models with 1, 1/Y or 1/Y² weighting, optionally estimating an absorption lag time. Estimates with SE, CV% and 95% CI, secondary parameters (α, β, A, B, CL, Vss), R², AIC, BIC, observed-vs-predicted and residual plots, and a one-click 1 vs 2 compartment comparison. |
 | **Report** | A complete practical record (aim, principle, procedure, observations, result, conclusion, viva questions) filled from the analysis. Print or save as PDF. |
 | **Theory** | The formula sheet: every equation the software uses. |
 
@@ -31,7 +31,7 @@ R1,IV_INFUSION,10,0.5,3.0,1
 R1,ORAL,10,24,BLQ,
 ```
 
-Routes: `IV_BOLUS`, `IV_INFUSION`, `ORAL`, `IM`, `SC`, `TRANSDERMAL` (`IV`, `PO`, `TD` also accepted). `Tinf` is the infusion or patch duration. `BLQ` = below the limit of quantification (before Cmax → 0, after Cmax → dropped).
+Routes: `IV_BOLUS`, `IV_INFUSION`, `ORAL`, `SUBLINGUAL`, `RECTAL`, `IM`, `SC`, `TRANSDERMAL` (`IV`, `PO`, `SL`, `PR`, `TD` also accepted). `Tinf` is the infusion or patch duration. `BLQ` = below the limit of quantification (before Cmax → 0, after Cmax → dropped).
 
 ### Built-in datasets
 
