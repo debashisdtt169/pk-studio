@@ -1,0 +1,8 @@
+{
+  "name": "pk-studio",
+  "version": "1.0.0",
+  "description": "Pharmacokinetics by route of administration: M.Pharm Pharmacology practical (Expt 20)",
+  "license": "MIT",
+  "private": true,
+  "scripts": { "test": "node --test tests/", "data": "node tools/make_data.js" }
+}

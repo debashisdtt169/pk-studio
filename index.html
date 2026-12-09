@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PK-Studio</title>
+<meta name="description" content="Pharmacokinetics by route of administration: simulate, analyse (NCA), fit compartment models and write the practical record. M.Pharm Pharmacology Experiment 20.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="strip">
+  <div class="brand">
+    <svg class="logo" viewBox="0 0 40 40" aria-hidden="true"><path d="M3 36 C 7 8, 10 6, 14 10 S 26 30, 37 32" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/><circle cx="11" cy="7.5" r="2.6" fill="#ffd84a"/></svg>
+    <div><b>PK-Studio</b><span>Pharmacokinetics by route of administration · M.Pharm Pharmacology, Expt 20</span></div>
+  </div>
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-tab="lab" aria-selected="true">Routes lab</button>
+    <button role="tab" data-tab="data">Analyse data</button>
+    <button role="tab" data-tab="fit">Model fitting</button>
+    <button role="tab" data-tab="report">Report</button>
+    <button role="tab" data-tab="theory">Theory</button>
+  </nav>
+</header>
+
+<main>
+<!-- ============ 1. ROUTES LAB ============ -->
+<section id="tab-lab" class="tab band">
+  <div class="head">
+    <h1 id="labTitle">Same drug, different routes</h1>
+    <p class="lede" id="labInsight">Move any slider: every curve and number below recalculates.</p>
+  </div>
+  <div class="lab">
+    <aside class="panel controls">
+      <label class="f">Drug preset
+        <select id="preset"></select>
+      </label>
+      <p class="note" id="presetNote"></p>
+      <div class="seg" id="modelSeg"><button data-v="1cpt" class="on">1-compartment</button><button data-v="2cpt">2-compartment</button></div>
+      <div id="paramSliders"></div>
+      <h3>Routes</h3>
+      <div id="routeBoxes"></div>
+      <h3>Therapeutic window</h3>
+      <div class="pair">
+        <label class="f">MEC (mg/L) <input id="mec" type="number" min="0" step="any"></label>
+        <label class="f">MTC (mg/L) <input id="mtc" type="number" min="0" step="any"></label>
+      </div>
+      <h3><label class="chk"><input type="checkbox" id="multi"> Multiple dosing</label></h3>
+      <div class="pair" id="multiBox" hidden>
+        <label class="f">Interval τ (h) <input id="tau" type="number" min="0.5" step="any" value="8"></label>
+        <label class="f">Doses (n) <input id="ndose" type="number" min="2" max="60" step="1" value="10"></label>
+      </div>
+      <button class="ghost" id="labReset">Reset preset</button>
+    </aside>
+    <div class="stage">
+      <div class="plotbar">
+        <div class="seg" id="labScale"><button data-v="linear" class="on">Linear</button><button data-v="log">Semi-log</button></div>
+        <span class="muted" id="labAxisNote"></span>
+      </div>
+      <div class="plot big" id="labPlot"></div>
+      <div class="scroll"><table class="num" id="labTable"></table></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 2. ANALYSE DATA (NCA) ============ -->
+<section id="tab-data" class="tab band" hidden>
+  <div class="head">
+    <h1>Non-compartmental analysis</h1>
+    <p class="lede" id="dataInsight">Load a dataset to begin.</p>
+  </div>
+  <div class="panel datain">
+    <label class="f grow">Dataset
+      <select id="sample"></select>
+    </label>
+    <label class="f">Upload CSV / Excel <input type="file" id="file" accept=".csv,.txt,.xlsx,.xls"></label>
+    <label class="f">Time unit <select id="uTime"><option value="1">h</option><option value="0.0166666667">min</option></select></label>
+    <label class="f">Conc. unit <select id="uConc"><option value="1">mg/L</option><option value="1">µg/mL</option><option value="0.001">ng/mL</option></select></label>
+    <label class="f">Dose unit <select id="uDose"><option value="1">mg</option><option value="0.001">µg</option></select></label>
+    <details class="grow full">
+      <summary>View / edit data <span class="muted">(columns: Subject, Route, Dose, Time, Conc, Tinf · BLQ allowed)</span></summary>
+      <textarea id="csv" spellcheck="false" rows="10"></textarea>
+      <div class="row"><button id="applyCsv">Re-analyse</button><button class="ghost" id="dlTemplate">Download template</button><span class="muted" id="parseMsg"></span></div>
+    </details>
+  </div>
+  <div class="panel">
+    <div class="plotbar">
+      <label class="f inline">Profile <select id="profile"></select></label>
+      <span class="muted">Ringed points = terminal phase used for λz · dotted line = regression</span>
+    </div>
+    <div class="twin"><div class="plot" id="ncaLin"></div><div class="plot" id="ncaLog"></div></div>
+  </div>
+  <div class="split">
+    <div class="panel">
+      <div class="plotbar"><b>Mean ± SD by route</b><div class="seg" id="meanScale"><button data-v="linear">Linear</button><button data-v="log" class="on">Semi-log</button></div></div>
+      <div class="plot" id="meanPlot"></div>
+    </div>
+    <div class="panel"><b>Summary by route (mean ± SD)</b><div class="scroll"><table class="num" id="routeSummary"></table></div>
+      <b>Absolute bioavailability vs IV</b><p class="note">F = (AUC<sub>ev</sub>·D<sub>iv</sub>) / (AUC<sub>iv</sub>·D<sub>ev</sub>), AUC<sub>0-∞</sub>, same subject.</p><div class="scroll"><table class="num" id="bioTable"></table></div></div>
+  </div>
+  <div class="panel">
+    <div class="plotbar"><b>NCA parameters, every profile</b><button class="ghost" id="dlNca">Export CSV</button></div>
+    <div class="scroll"><table class="num" id="ncaTable"></table></div>
+  </div>
+</section>
+
+<!-- ============ 3. MODEL FITTING ============ -->
+<section id="tab-fit" class="tab band" hidden>
+  <div class="head">
+    <h1>Compartmental model fitting</h1>
+    <p class="lede" id="fitInsight">Pick a profile and a model.</p>
+  </div>
+  <div class="panel datain">
+    <label class="f grow">Profile <select id="fitProfile"></select></label>
+    <label class="f">Model <select id="fitModel"><option value="1cpt">1-compartment</option><option value="2cpt">2-compartment</option></select></label>
+    <label class="f">Weighting <select id="fitW"><option value="1">Uniform (1)</option><option value="1/Y">1/Y</option><option value="1/Y2" selected>1/Y²</option></select></label>
+    <button id="fitCompare" class="ghost">Compare 1 vs 2 compartment</button>
+  </div>
+  <div class="split">
+    <div class="panel"><b>Observed and fitted</b><div class="plot" id="fitPlot"></div></div>
+    <div class="panel">
+      <b>Primary parameters</b>
+      <div class="scroll"><table class="num" id="fitTable"></table></div>
+      <b>Secondary parameters</b>
+      <div class="scroll"><table class="num" id="fitSecondary"></table></div>
+      <div class="kpis" id="fitGof"></div>
+      <div id="compareOut"></div>
+    </div>
+  </div>
+  <div class="split">
+    <div class="panel"><b>Observed vs predicted</b><div class="plot" id="ovpPlot"></div></div>
+    <div class="panel"><b>Weighted residuals vs time</b><div class="plot" id="resPlot"></div></div>
+  </div>
+</section>
+
+<!-- ============ 4. REPORT ============ -->
+<section id="tab-report" class="tab band" hidden>
+  <div class="panel datain noprint">
+    <label class="f grow">Student name <input id="rName" placeholder="Name"></label>
+    <label class="f">Roll no. <input id="rRoll" placeholder="Roll no."></label>
+    <label class="f">Date <input id="rDate" type="date"></label>
+    <label class="f grow">Drug studied <input id="rDrug" placeholder="e.g. Theophylline (simulated data)"></label>
+    <button id="printBtn">Print / save PDF</button>
+  </div>
+  <article class="record" id="record"></article>
+</section>
+
+<!-- ============ 5. THEORY ============ -->
+<section id="tab-theory" class="tab band" hidden>
+  <article class="record theory" id="theory">
+    <h1>Formula sheet</h1>
+    <p>Every equation below is the one the software uses. Units: dose mg, time h, concentration mg/L (= µg/mL), volume L.</p>
+    <h2>Routes as input functions</h2>
+    <div class="scroll"><table>
+      <thead><tr><th>Route</th><th>Input into plasma</th><th>1-compartment concentration</th></tr></thead>
+      <tbody>
+        <tr><td>IV bolus</td><td>whole dose at t = 0</td><td>C = (D/V)·e<sup>−kt</sup></td></tr>
+        <tr><td>IV infusion</td><td>zero-order, R₀ = D/T for T h</td><td>during: C = R₀/(kV)·(1 − e<sup>−kt</sup>); after: C<sub>T</sub>·e<sup>−k(t−T)</sup></td></tr>
+        <tr><td>Oral, IM, SC</td><td>first-order, F·D·ka·e<sup>−ka(t−tlag)</sup></td><td>C = F·D·ka / [V(ka − k)] · (e<sup>−kt′</sup> − e<sup>−ka·t′</sup>), t′ = t − tlag</td></tr>
+        <tr><td>Transdermal, controlled release</td><td>zero-order, F·D/T for the wear time</td><td>as infusion, multiplied by F</td></tr>
+      </tbody></table></div>
+    <h2>Two-compartment model</h2>
+    <div class="eq">C(t) = A·e^(−αt) + B·e^(−βt)        (IV bolus)
+α + β = k10 + k12 + k21,   α·β = k10·k21
+A = D(α − k21) / [V1(α − β)],   B = D(k21 − β) / [V1(α − β)]
+CL = k10·V1,   Vss = V1·(1 + k12/k21),   t½β = 0.693/β</div>
+    <h2>Non-compartmental analysis</h2>
+    <div class="eq">AUC (rising or flat):   (C₁ + C₂)/2 · Δt                    linear
+AUC (falling):         (C₁ − C₂)·Δt / ln(C₁/C₂)               log
+λz  = −slope of ln C vs t, last ≥ 3 points after Cmax (best adjusted R²)
+t½  = 0.693 / λz
+AUC0-∞ = AUC0-t + Clast/λz          %Extrap = (Clast/λz) / AUC0-∞ × 100
+MRT = AUMC0-∞ / AUC0-∞   (minus T/2 for an infusion)
+CL  = Dose / AUC0-∞      (CL/F after extravascular dosing)
+Vz  = CL / λz            Vss = CL × MRT (IV only)
+C0 (IV bolus) = back-extrapolation of the first two points</div>
+    <h2>Bioavailability</h2>
+    <div class="eq">Absolute F = (AUC_ev × Dose_iv) / (AUC_iv × Dose_ev)
+Relative F = (AUC_test × Dose_ref) / (AUC_ref × Dose_test)</div>
+    <h2>Multiple dosing (superposition)</h2>
+    <div class="eq">C_n(t) = Σ C_single(t − iτ),  i = 0 … n−1
+Rac = 1 / (1 − e^(−kτ))          Cmax,ss = (D/V) · Rac   (IV bolus)
+Cavg,ss = AUC0-∞(single dose) / τ = F·D / (CL·τ)
+Fluctuation % = (Cmax,ss − Cmin,ss) / Cavg,ss × 100</div>
+    <h2>Fitting and model selection</h2>
+    <div class="eq">WSSR = Σ wᵢ (Cobs − Cpred)²,   w = 1, 1/Cobs or 1/Cobs²
+Minimised by Nelder–Mead on log-parameters (keeps them positive).
+SE = √diag[(JᵀWJ)⁻¹ · WSSR/(n − p)],   95% CI = estimate ± t(0.975, n − p)·SE
+AIC = n·ln(WSSR) + 2p           BIC = n·ln(WSSR) + p·ln(n)</div>
+    <h2>Data format</h2>
+    <p>CSV or Excel with columns <b>Subject, Route, Dose, Time, Conc</b> and optional <b>Tinf</b> (infusion or patch duration). Route names: IV_BOLUS, IV_INFUSION, ORAL, IM, SC, TRANSDERMAL (IV, PO, TD also accepted). Write <b>BLQ</b> for values below the limit of quantification: before Cmax they are set to 0, after Cmax they are dropped.</p>
+  </article>
+</section>
+</main>
+
+<footer class="band foot">
+  <span>PK-Studio · open-source teaching software · MIT licence · Equations verified by automated tests against closed-form solutions.</span>
+  <span class="muted">Drug presets are approximate textbook values for teaching, not for dosing patients.</span>
+</footer>
+
+<script src="vendor/plotly-2.35.2.min.js"></script>
+<script src="vendor/xlsx-0.18.5.full.min.js"></script>
+<script src="engine/pk.js"></script>
+<script src="data/samples.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
